@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IT Sector Financial Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#121a2b; --panel-border:#22304a;
+    --text:#e8edf7; --muted:#9fb0cc; --accent:#5c7aea;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Segoe UI',Arial,sans-serif; background:var(--bg); color:var(--text);
+    padding:32px 24px 60px;
+  }
+  header{max-width:1200px; margin:0 auto 28px;}
+  h1{font-size:26px; margin:0 0 6px;}
+  .sub{color:var(--muted); font-size:14px; margin:0;}
+  .note{color:var(--muted); font-size:12px; margin-top:10px; border-left:3px solid var(--accent); padding-left:10px;}
+  .grid{
+    max-width:1200px; margin:0 auto; display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(430px,1fr)); gap:20px;
+  }
+  .card{
+    background:var(--panel); border:1px solid var(--panel-border); border-radius:12px;
+    padding:18px 20px 8px;
+  }
+  .card h2{font-size:15px; margin:0 0 4px; font-weight:600;}
+  .card p.desc{color:var(--muted); font-size:12px; margin:0 0 12px;}
+  .card.wide{grid-column:1 / -1;}
+  canvas{max-height:320px;}
+  .kpis{
+    max-width:1200px; margin:0 auto 24px; display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;
+  }
+  .kpi{
+    background:linear-gradient(145deg,#141d31,#0f1729); border:1px solid var(--panel-border);
+    border-radius:10px; padding:16px 18px;
+  }
+  .kpi .label{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;}
+  .kpi .value{font-size:22px; font-weight:700; margin-top:4px;}
+  .kpi .sub{font-size:12px; color:var(--muted); margin-top:2px;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th,td{padding:8px 10px; text-align:left; border-bottom:1px solid var(--panel-border);}
+  th{color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase;}
+  footer{max-width:1200px; margin:28px auto 0; color:var(--muted); font-size:12px;}
+  a{color:var(--accent);}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>IT Sector Financial Performance Dashboard</h1>
+  <p class="sub">TCS · Infosys · Wipro · HCL Technologies · Tech Mahindra — FY2021–FY2025</p>
+  <p class="note">Data is illustrative (rounded approximations for portfolio purposes, not live-pulled from filings). Built with SQL (SQLite) for the analysis layer and this dashboard for visualization.</p>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Revenue Trend</h2>
+    <p class="desc">FY2021–FY2025, ₹ crore</p>
+    <canvas id="revenueChart"></canvas>
+  </div>
+  <div class="card">
+    <h2>Net Profit Margin — FY2025</h2>
+    <p class="desc">Net income as % of revenue</p>
+    <canvas id="marginChart"></canvas>
+  </div>
+  <div class="card">
+    <h2>ROE vs. Leverage — FY2025</h2>
+    <p class="desc">Return on equity vs. debt-to-equity ratio</p>
+    <canvas id="roeChart"></canvas>
+  </div>
+  <div class="card">
+    <h2>5-Year Revenue CAGR</h2>
+    <p class="desc">Compound annual growth rate, FY21→FY25</p>
+    <canvas id="cagrChart"></canvas>
+  </div>
+  <div class="card wide">
+    <h2>FY2025 Scorecard</h2>
+    <p class="desc">Ranked by net profit margin</p>
+    <table id="scoreTable"></table>
+  </div>
+</div>
+
+<footer>
+  Built by Ronak Singh · SQL (window functions: LAG, RANK) + Chart.js · <a href="sql/queries.sql">View SQL</a> · <a href="data/">Raw data</a>
+</footer>
+
+<script>
+const DATA = {"financials": [{"company": "HCL Technologies", "fiscal_year": 2021, "revenue": 75379.0, "net_income": 11380.0}, {"company": "HCL Technologies", "fiscal_year": 2022, "revenue": 92545.0, "net_income": 12586.0}, {"company": "HCL Technologies", "fiscal_year": 2023, "revenue": 105157.0, "net_income": 14161.0}, {"company": "HCL Technologies", "fiscal_year": 2024, "revenue": 111395.0, "net_income": 16000.0}, {"company": "HCL Technologies", "fiscal_year": 2025, "revenue": 118000.0, "net_income": 17500.0}, {"company": "Infosys", "fiscal_year": 2021, "revenue": 100472.0, "net_income": 19351.0}, {"company": "Infosys", "fiscal_year": 2022, "revenue": 121641.0, "net_income": 22110.0}, {"company": "Infosys", "fiscal_year": 2023, "revenue": 146767.0, "net_income": 24108.0}, {"company": "Infosys", "fiscal_year": 2024, "revenue": 153670.0, "net_income": 26233.0}, {"company": "Infosys", "fiscal_year": 2025, "revenue": 162990.0, "net_income": 27968.0}, {"company": "TCS", "fiscal_year": 2021, "revenue": 164177.0, "net_income": 32447.0}, {"company": "TCS", "fiscal_year": 2022, "revenue": 191754.0, "net_income": 38449.0}, {"company": "TCS", "fiscal_year": 2023, "revenue": 225458.0, "net_income": 42147.0}, {"company": "TCS", "fiscal_year": 2024, "revenue": 240893.0, "net_income": 45908.0}, {"company": "TCS", "fiscal_year": 2025, "revenue": 255324.0, "net_income": 48797.0}, {"company": "Tech Mahindra", "fiscal_year": 2021, "revenue": 37855.0, "net_income": 3070.0}, {"company": "Tech Mahindra", "fiscal_year": 2022, "revenue": 44107.0, "net_income": 3247.0}, {"company": "Tech Mahindra", "fiscal_year": 2023, "revenue": 53145.0, "net_income": 3157.0}, {"company": "Tech Mahindra", "fiscal_year": 2024, "revenue": 52890.0, "net_income": 2950.0}, {"company": "Tech Mahindra", "fiscal_year": 2025, "revenue": 54600.0, "net_income": 3400.0}, {"company": "Wipro", "fiscal_year": 2021, "revenue": 61934.0, "net_income": 9020.0}, {"company": "Wipro", "fiscal_year": 2022, "revenue": 79093.0, "net_income": 10800.0}, {"company": "Wipro", "fiscal_year": 2023, "revenue": 90488.0, "net_income": 10800.0}, {"company": "Wipro", "fiscal_year": 2024, "revenue": 89760.0, "net_income": 11350.0}, {"company": "Wipro", "fiscal_year": 2025, "revenue": 91920.0, "net_income": 12300.0}], "ratios": [{"company": "HCL Technologies", "fiscal_year": 2021, "net_profit_margin_pct": 15.1, "roe_pct": 19.29, "debt_to_equity": 0.56, "roa_pct": 12.37}, {"company": "HCL Technologies", "fiscal_year": 2022, "net_profit_margin_pct": 13.6, "roe_pct": 19.36, "debt_to_equity": 0.55, "roa_pct": 12.46}, {"company": "HCL Technologies", "fiscal_year": 2023, "net_profit_margin_pct": 13.47, "roe_pct": 19.4, "debt_to_equity": 0.53, "roa_pct": 12.64}, {"company": "HCL Technologies", "fiscal_year": 2024, "net_profit_margin_pct": 14.36, "roe_pct": 20.25, "debt_to_equity": 0.52, "roa_pct": 13.33}, {"company": "HCL Technologies", "fiscal_year": 2025, "net_profit_margin_pct": 14.83, "roe_pct": 20.11, "debt_to_equity": 0.49, "roa_pct": 13.46}, {"company": "Infosys", "fiscal_year": 2021, "net_profit_margin_pct": 19.26, "roe_pct": 29.77, "debt_to_equity": 0.46, "roa_pct": 20.37}, {"company": "Infosys", "fiscal_year": 2022, "net_profit_margin_pct": 18.18, "roe_pct": 29.88, "debt_to_equity": 0.46, "roa_pct": 20.47}, {"company": "Infosys", "fiscal_year": 2023, "net_profit_margin_pct": 16.43, "roe_pct": 28.7, "debt_to_equity": 0.45, "roa_pct": 19.76}, {"company": "Infosys", "fiscal_year": 2024, "net_profit_margin_pct": 17.07, "roe_pct": 28.51, "debt_to_equity": 0.43, "roa_pct": 19.87}, {"company": "Infosys", "fiscal_year": 2025, "net_profit_margin_pct": 17.16, "roe_pct": 27.69, "debt_to_equity": 0.42, "roa_pct": 19.56}, {"company": "TCS", "fiscal_year": 2021, "net_profit_margin_pct": 19.76, "roe_pct": 30.04, "debt_to_equity": 0.39, "roa_pct": 21.63}, {"company": "TCS", "fiscal_year": 2022, "net_profit_margin_pct": 20.05, "roe_pct": 31.52, "debt_to_equity": 0.38, "roa_pct": 22.89}, {"company": "TCS", "fiscal_year": 2023, "net_profit_margin_pct": 18.69, "roe_pct": 30.99, "debt_to_equity": 0.36, "roa_pct": 22.78}, {"company": "TCS", "fiscal_year": 2024, "net_profit_margin_pct": 19.06, "roe_pct": 31.23, "debt_to_equity": 0.35, "roa_pct": 23.19}, {"company": "TCS", "fiscal_year": 2025, "net_profit_margin_pct": 19.11, "roe_pct": 30.69, "debt_to_equity": 0.33, "roa_pct": 23.02}, {"company": "Tech Mahindra", "fiscal_year": 2021, "net_profit_margin_pct": 8.11, "roe_pct": 9.59, "debt_to_equity": 0.63, "roa_pct": 5.9}, {"company": "Tech Mahindra", "fiscal_year": 2022, "net_profit_margin_pct": 7.36, "roe_pct": 9.02, "debt_to_equity": 0.61, "roa_pct": 5.6}, {"company": "Tech Mahindra", "fiscal_year": 2023, "net_profit_margin_pct": 5.94, "roe_pct": 7.89, "debt_to_equity": 0.63, "roa_pct": 4.86}, {"company": "Tech Mahindra", "fiscal_year": 2024, "net_profit_margin_pct": 5.58, "roe_pct": 7.02, "debt_to_equity": 0.62, "roa_pct": 4.34}, {"company": "Tech Mahindra", "fiscal_year": 2025, "net_profit_margin_pct": 6.23, "roe_pct": 7.56, "debt_to_equity": 0.6, "roa_pct": 4.72}, {"company": "Wipro", "fiscal_year": 2021, "net_profit_margin_pct": 14.56, "roe_pct": 16.7, "debt_to_equity": 0.59, "roa_pct": 10.49}, {"company": "Wipro", "fiscal_year": 2022, "net_profit_margin_pct": 13.65, "roe_pct": 18.0, "debt_to_equity": 0.58, "roa_pct": 11.37}, {"company": "Wipro", "fiscal_year": 2023, "net_profit_margin_pct": 11.94, "roe_pct": 16.88, "debt_to_equity": 0.58, "roa_pct": 10.69}, {"company": "Wipro", "fiscal_year": 2024, "net_profit_margin_pct": 12.64, "roe_pct": 16.94, "debt_to_equity": 0.57, "roa_pct": 10.81}, {"company": "Wipro", "fiscal_year": 2025, "net_profit_margin_pct": 13.38, "roe_pct": 17.32, "debt_to_equity": 0.55, "roa_pct": 11.18}], "cagr": [{"company": "Infosys", "start_year": 2021, "end_year": 2025, "revenue_cagr_pct": 12.86}, {"company": "HCL Technologies", "start_year": 2021, "end_year": 2025, "revenue_cagr_pct": 11.86}, {"company": "TCS", "start_year": 2021, "end_year": 2025, "revenue_cagr_pct": 11.67}, {"company": "Wipro", "start_year": 2021, "end_year": 2025, "revenue_cagr_pct": 10.37}, {"company": "Tech Mahindra", "start_year": 2021, "end_year": 2025, "revenue_cagr_pct": 9.59}], "rank": [{"company": "TCS", "fiscal_year": 2025, "revenue": 255324.0, "net_income": 48797.0, "net_profit_margin_pct": 19.11, "roe_pct": 30.69, "margin_rank": 1, "roe_rank": 1}, {"company": "Infosys", "fiscal_year": 2025, "revenue": 162990.0, "net_income": 27968.0, "net_profit_margin_pct": 17.16, "roe_pct": 27.69, "margin_rank": 2, "roe_rank": 2}, {"company": "HCL Technologies", "fiscal_year": 2025, "revenue": 118000.0, "net_income": 17500.0, "net_profit_margin_pct": 14.83, "roe_pct": 20.11, "margin_rank": 3, "roe_rank": 3}, {"company": "Wipro", "fiscal_year": 2025, "revenue": 91920.0, "net_income": 12300.0, "net_profit_margin_pct": 13.38, "roe_pct": 17.32, "margin_rank": 4, "roe_rank": 4}, {"company": "Tech Mahindra", "fiscal_year": 2025, "revenue": 54600.0, "net_income": 3400.0, "net_profit_margin_pct": 6.23, "roe_pct": 7.56, "margin_rank": 5, "roe_rank": 5}], "yoy": [{"company": "TCS", "fiscal_year": 2025, "revenue": 255324.0, "net_income": 48797.0, "revenue_growth_pct": 5.99, "net_income_growth_pct": 6.29}, {"company": "Infosys", "fiscal_year": 2025, "revenue": 162990.0, "net_income": 27968.0, "revenue_growth_pct": 6.06, "net_income_growth_pct": 6.61}, {"company": "Wipro", "fiscal_year": 2025, "revenue": 91920.0, "net_income": 12300.0, "revenue_growth_pct": 2.41, "net_income_growth_pct": 8.37}, {"company": "HCL Technologies", "fiscal_year": 2025, "revenue": 118000.0, "net_income": 17500.0, "revenue_growth_pct": 5.93, "net_income_growth_pct": 9.38}, {"company": "Tech Mahindra", "fiscal_year": 2025, "revenue": 54600.0, "net_income": 3400.0, "revenue_growth_pct": 3.23, "net_income_growth_pct": 15.25}]};
+
+const colors = {
+  'TCS':'#5c7aea','Infosys':'#7c9bff','Wipro':'#a78bfa','HCL Technologies':'#fb923c','Tech Mahindra':'#34d399'
+};
+Chart.defaults.color = '#9fb0cc';
+Chart.defaults.borderColor = '#22304a';
+Chart.defaults.font.family = "'Segoe UI',Arial,sans-serif";
+
+// KPIs
+const kpiEl = document.getElementById('kpis');
+const top = DATA.rank[0];
+const fastest = [...DATA.cagr].sort((a,b)=>b.revenue_cagr_pct-a.revenue_cagr_pct)[0];
+const bestGrowth = [...DATA.yoy].sort((a,b)=>b.net_income_growth_pct-a.net_income_growth_pct)[0];
+const kpis = [
+  {label:'Highest Margin (FY25)', value: top.company, sub: top.net_profit_margin_pct + '% net margin'},
+  {label:'Fastest 5-Yr Growth', value: fastest.company, sub: fastest.revenue_cagr_pct + '% revenue CAGR'},
+  {label:'Best Profit Growth (FY25)', value: bestGrowth.company, sub: '+' + bestGrowth.net_income_growth_pct + '% net income YoY'},
+  {label:'Companies Analyzed', value: '5', sub: 'FY2021 – FY2025'},
+];
+kpiEl.innerHTML = kpis.map(k => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="sub">${k.sub}</div></div>`).join('');
+
+// Revenue trend
+const companies = [...new Set(DATA.financials.map(d=>d.company))];
+const years = [...new Set(DATA.financials.map(d=>d.fiscal_year))].sort();
+new Chart(document.getElementById('revenueChart'), {
+  type:'line',
+  data:{
+    labels: years,
+    datasets: companies.map(c => ({
+      label:c,
+      data: years.map(y => DATA.financials.find(d=>d.company===c && d.fiscal_year===y)?.revenue),
+      borderColor: colors[c], backgroundColor: colors[c], tension:.3, pointRadius:3
+    }))
+  },
+  options:{responsive:true, plugins:{legend:{position:'bottom', labels:{boxWidth:10,font:{size:10}}}}}
+});
+
+// Margin bar FY25
+const marginFY25 = DATA.ratios.filter(r=>r.fiscal_year===2025).sort((a,b)=>b.net_profit_margin_pct-a.net_profit_margin_pct);
+new Chart(document.getElementById('marginChart'), {
+  type:'bar',
+  data:{labels: marginFY25.map(r=>r.company), datasets:[{data: marginFY25.map(r=>r.net_profit_margin_pct), backgroundColor: marginFY25.map(r=>colors[r.company])}]},
+  options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{title:{display:true,text:'%'}}}}
+});
+
+// ROE vs leverage scatter
+new Chart(document.getElementById('roeChart'), {
+  type:'scatter',
+  data:{datasets: marginFY25.map(r=>({label:r.company, data:[{x:r.debt_to_equity, y:r.roe_pct}], backgroundColor:colors[r.company], pointRadius:8}))},
+  options:{plugins:{legend:{position:'bottom', labels:{boxWidth:10,font:{size:10}}}}, scales:{x:{title:{display:true,text:'Debt-to-Equity'}}, y:{title:{display:true,text:'ROE %'}}}}
+});
+
+// CAGR
+const cagrSorted = [...DATA.cagr].sort((a,b)=>b.revenue_cagr_pct-a.revenue_cagr_pct);
+new Chart(document.getElementById('cagrChart'), {
+  type:'bar',
+  data:{labels: cagrSorted.map(r=>r.company), datasets:[{data: cagrSorted.map(r=>r.revenue_cagr_pct), backgroundColor: cagrSorted.map(r=>colors[r.company])}]},
+  options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{title:{display:true,text:'CAGR %'}}}}
+});
+
+// Table
+const tbl = document.getElementById('scoreTable');
+tbl.innerHTML = `<tr><th>Rank</th><th>Company</th><th>Revenue (₹cr)</th><th>Net Margin</th><th>ROE</th></tr>` +
+  DATA.rank.map(r=>`<tr><td>#${r.margin_rank}</td><td>${r.company}</td><td>${r.revenue.toLocaleString()}</td><td>${r.net_profit_margin_pct}%</td><td>${r.roe_pct}%</td></tr>`).join('');
+</script>
+
+</body>
+</html>
